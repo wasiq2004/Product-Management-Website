@@ -1,0 +1,1625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Nexus — AI Product Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --bg2: #111118;
+    --bg3: #16161f;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #f0f0f5;
+    --muted: #7a7a8c;
+    --accent: #7c6af7;
+    --accent2: #a78bfa;
+    --accent-glow: rgba(124,106,247,0.18);
+    --green: #34d399;
+    --green-bg: rgba(52,211,153,0.1);
+    --amber: #fbbf24;
+    --amber-bg: rgba(251,191,36,0.1);
+    --red: #f87171;
+    --red-bg: rgba(248,113,113,0.1);
+    --font-display: 'Syne', sans-serif;
+    --font-body: 'DM Sans', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+    --radius: 14px;
+    --radius-sm: 8px;
+    --transition: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.6;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.4;
+  }
+
+  /* ─── GRID BACKGROUND ─── */
+  .grid-bg {
+    position: fixed;
+    inset: 0;
+    background-image: 
+      linear-gradient(rgba(124,106,247,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,106,247,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ─── GLOW ─── */
+  .glow-orb {
+    position: fixed;
+    top: -200px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 800px;
+    height: 500px;
+    background: radial-gradient(ellipse, rgba(124,106,247,0.12) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ─── LAYOUT ─── */
+  .app { position: relative; z-index: 1; min-height: 100vh; }
+
+  /* ─── NAV ─── */
+  nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 40px;
+    background: rgba(10,10,15,0.8);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .nav-logo {
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .logo-mark {
+    width: 28px; height: 28px;
+    background: linear-gradient(135deg, var(--accent), #c084fc);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+  }
+
+  .nav-tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 4px;
+  }
+
+  .nav-tab {
+    padding: 7px 18px;
+    border-radius: 7px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font-body);
+  }
+
+  .nav-tab.active {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 0 20px rgba(124,106,247,0.35);
+  }
+
+  .nav-badge {
+    background: var(--accent);
+    color: #fff;
+    border-radius: 20px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    font-family: var(--font-mono);
+  }
+
+  /* ─── HERO ─── */
+  .hero {
+    padding: 72px 40px 48px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .hero-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--accent2);
+    font-family: var(--font-mono);
+    margin-bottom: 24px;
+    letter-spacing: 0.03em;
+  }
+
+  .pulse-dot {
+    width: 6px; height: 6px;
+    background: var(--green);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(52,211,153,0.4); }
+    50% { opacity: 0.8; box-shadow: 0 0 0 6px rgba(52,211,153,0); }
+  }
+
+  .hero h1 {
+    font-family: var(--font-display);
+    font-size: clamp(36px, 5vw, 58px);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -1.5px;
+    margin-bottom: 16px;
+  }
+
+  .hero h1 span {
+    background: linear-gradient(120deg, var(--accent2), #e879f9, var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-size: 200% auto;
+    animation: shimmer 4s linear infinite;
+  }
+
+  @keyframes shimmer {
+    from { background-position: 0% center; }
+    to { background-position: 200% center; }
+  }
+
+  .hero p {
+    color: var(--muted);
+    font-size: 17px;
+    max-width: 520px;
+    font-weight: 300;
+    line-height: 1.7;
+  }
+
+  /* ─── MAIN CONTENT ─── */
+  .main {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 40px 80px;
+  }
+
+  /* ─── VIEWS ─── */
+  .view { animation: fadeUp 0.4s var(--transition) both; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ─── ADD PRODUCT FORM ─── */
+  .form-container {
+    display: grid;
+    grid-template-columns: 1fr 420px;
+    gap: 24px;
+    align-items: start;
+  }
+
+  .form-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 32px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .form-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0.5;
+  }
+
+  .form-title {
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    letter-spacing: -0.3px;
+  }
+
+  .form-sub {
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 28px;
+  }
+
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .field:last-of-type { margin-bottom: 0; }
+
+  label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    font-family: var(--font-mono);
+  }
+
+  input, textarea, select {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 11px 14px;
+    color: var(--text);
+    font-size: 14px;
+    font-family: var(--font-body);
+    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+    width: 100%;
+  }
+
+  input::placeholder, textarea::placeholder {
+    color: rgba(122,122,140,0.5);
+  }
+
+  input:focus, textarea:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  select option { background: var(--bg3); }
+
+  textarea { resize: vertical; min-height: 90px; line-height: 1.6; }
+
+  .price-input-wrap {
+    position: relative;
+  }
+
+  .price-input-wrap input {
+    padding-left: 36px;
+  }
+
+  .price-prefix {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 14px;
+    pointer-events: none;
+  }
+
+  /* ─── SUBMIT BUTTON ─── */
+  .btn-submit {
+    width: 100%;
+    margin-top: 24px;
+    padding: 14px 24px;
+    background: linear-gradient(135deg, var(--accent), #9333ea);
+    border: none;
+    border-radius: var(--radius-sm);
+    color: #fff;
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.25s var(--transition);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    letter-spacing: 0.02em;
+    box-shadow: 0 4px 24px rgba(124,106,247,0.3);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-submit::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, transparent 40%, rgba(255,255,255,0.08));
+    pointer-events: none;
+  }
+
+  .btn-submit:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 32px rgba(124,106,247,0.45);
+  }
+
+  .btn-submit:active:not(:disabled) { transform: translateY(0); }
+
+  .btn-submit:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ─── ASIDE PREVIEW ─── */
+  .form-aside {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .aside-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px;
+  }
+
+  .aside-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-bottom: 14px;
+    font-family: var(--font-mono);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .aside-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Live preview card */
+  .preview-product-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    transition: all 0.3s;
+  }
+
+  .preview-cat {
+    display: inline-block;
+    background: var(--accent-glow);
+    color: var(--accent2);
+    border: 1px solid rgba(124,106,247,0.2);
+    border-radius: 20px;
+    padding: 2px 10px;
+    font-size: 11px;
+    font-family: var(--font-mono);
+    margin-bottom: 10px;
+  }
+
+  .preview-name {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    color: var(--text);
+  }
+
+  .preview-name.placeholder { color: var(--muted); font-weight: 400; font-size: 14px; font-family: var(--font-body); }
+
+  .preview-price {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent2);
+    font-family: var(--font-mono);
+    margin-bottom: 10px;
+  }
+
+  .preview-features {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  .ai-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: linear-gradient(135deg, rgba(124,106,247,0.15), rgba(168,139,250,0.1));
+    border: 1px solid rgba(124,106,247,0.2);
+    border-radius: 20px;
+    padding: 4px 10px;
+    font-size: 11px;
+    color: var(--accent2);
+    font-family: var(--font-mono);
+    margin-top: 10px;
+  }
+
+  /* Flow steps */
+  .flow-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .flow-step:last-child { border-bottom: none; padding-bottom: 0; }
+
+  .step-num {
+    width: 24px; height: 24px;
+    background: var(--accent-glow);
+    border: 1px solid rgba(124,106,247,0.3);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent2);
+    flex-shrink: 0;
+    font-family: var(--font-mono);
+  }
+
+  .step-text { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .step-text strong { color: var(--text); display: block; font-size: 13px; }
+
+  /* ─── TOAST ─── */
+  .toast-area {
+    position: fixed;
+    bottom: 28px;
+    right: 28px;
+    z-index: 9000;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .toast {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+    max-width: 340px;
+    animation: slideIn 0.35s var(--transition);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+
+  .toast.success { border-color: rgba(52,211,153,0.3); }
+  .toast.error { border-color: rgba(248,113,113,0.3); }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(30px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  /* ─── PRODUCTS GRID ─── */
+  .products-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .products-title {
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+
+  .products-count {
+    font-size: 13px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+  }
+
+  .filter-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .filter-btn {
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 500;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: var(--font-body);
+  }
+
+  .filter-btn.active, .filter-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent2);
+    background: var(--accent-glow);
+  }
+
+  .products-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 18px;
+  }
+
+  /* ─── PRODUCT CARD ─── */
+  .product-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    cursor: pointer;
+    transition: all 0.25s var(--transition);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .product-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, var(--accent-glow), transparent);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .product-card:hover {
+    border-color: var(--border2);
+    transform: translateY(-3px);
+    box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+  }
+
+  .product-card:hover::before { opacity: 1; }
+
+  .card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    position: relative;
+  }
+
+  .card-category {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 3px 10px;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+  }
+
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .status-dot.published { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .status-dot.pending { background: var(--amber); }
+  .status-dot.rejected { background: var(--red); }
+
+  .card-name {
+    font-family: var(--font-display);
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-bottom: 4px;
+    letter-spacing: -0.3px;
+    position: relative;
+  }
+
+  .card-price {
+    font-family: var(--font-mono);
+    font-size: 20px;
+    font-weight: 500;
+    color: var(--accent2);
+    margin-bottom: 14px;
+    position: relative;
+  }
+
+  .card-divider {
+    height: 1px;
+    background: var(--border);
+    margin-bottom: 14px;
+    position: relative;
+  }
+
+  .card-description {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.65;
+    position: relative;
+  }
+
+  .card-description.ai-desc {
+    color: rgba(240,240,245,0.75);
+  }
+
+  .card-keywords {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+    position: relative;
+  }
+
+  .keyword-tag {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 10px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+  }
+
+  .card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    position: relative;
+  }
+
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border-radius: 20px;
+    padding: 3px 10px;
+    font-size: 11px;
+    font-family: var(--font-mono);
+    font-weight: 500;
+  }
+
+  .status-badge.published { background: var(--green-bg); color: var(--green); }
+  .status-badge.pending { background: var(--amber-bg); color: var(--amber); }
+  .status-badge.rejected { background: var(--red-bg); color: var(--red); }
+  .status-badge.processing { background: rgba(124,106,247,0.1); color: var(--accent2); }
+
+  .card-date {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+  }
+
+  /* Pending shimmer */
+  .shimmer-line {
+    height: 11px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--bg3) 25%, var(--bg2) 50%, var(--bg3) 75%);
+    background-size: 200% 100%;
+    animation: shimmerLoad 1.5s infinite;
+    margin-bottom: 6px;
+  }
+
+  @keyframes shimmerLoad {
+    from { background-position: 200% center; }
+    to { background-position: -200% center; }
+  }
+
+  /* ─── EMPTY STATE ─── */
+  .empty-state {
+    text-align: center;
+    padding: 80px 40px;
+    color: var(--muted);
+  }
+
+  .empty-icon {
+    font-size: 48px;
+    margin-bottom: 20px;
+    opacity: 0.5;
+  }
+
+  .empty-state h3 {
+    font-family: var(--font-display);
+    font-size: 20px;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+
+  .empty-state p { font-size: 14px; max-width: 320px; margin: 0 auto 24px; }
+
+  .btn-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-sm);
+    color: var(--accent2);
+    background: var(--accent-glow);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: var(--font-body);
+  }
+
+  .btn-outline:hover { background: rgba(124,106,247,0.2); }
+
+  /* ─── LOGS TABLE ─── */
+  .logs-container {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .logs-header {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .logs-title {
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .logs-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .logs-table th {
+    text-align: left;
+    padding: 12px 20px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    border-bottom: 1px solid var(--border);
+    background: var(--bg3);
+    font-weight: 500;
+  }
+
+  .logs-table td {
+    padding: 14px 20px;
+    font-size: 13px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+
+  .logs-table tr:last-child td { border-bottom: none; }
+
+  .logs-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .log-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border-radius: 20px;
+    padding: 3px 10px;
+    font-size: 11px;
+    font-family: var(--font-mono);
+  }
+
+  .log-product { font-weight: 500; color: var(--text); }
+  .log-time { color: var(--muted); font-family: var(--font-mono); font-size: 12px; }
+
+  /* ─── STATS STRIP ─── */
+  .stats-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+
+  .stat-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 18px 20px;
+    transition: border-color 0.2s;
+  }
+
+  .stat-card:hover { border-color: var(--border2); }
+
+  .stat-value {
+    font-family: var(--font-mono);
+    font-size: 28px;
+    font-weight: 500;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+
+  .stat-label {
+    font-size: 12px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-family: var(--font-mono);
+  }
+
+  /* ─── MODAL ─── */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(6px);
+    z-index: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    animation: fadeIn 0.2s ease;
+  }
+
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .modal {
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-radius: 18px;
+    padding: 32px;
+    max-width: 600px;
+    width: 100%;
+    max-height: 80vh;
+    overflow-y: auto;
+    animation: modalIn 0.3s var(--transition);
+    position: relative;
+  }
+
+  @keyframes modalIn {
+    from { opacity: 0; transform: scale(0.95) translateY(12px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .modal-close {
+    position: absolute;
+    top: 16px; right: 16px;
+    width: 32px; height: 32px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    font-size: 16px;
+    color: var(--muted);
+    transition: all 0.2s;
+  }
+
+  .modal-close:hover { color: var(--text); border-color: var(--border2); }
+
+  .modal-category {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--accent2);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 10px;
+  }
+
+  .modal-name {
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    margin-bottom: 8px;
+  }
+
+  .modal-price {
+    font-family: var(--font-mono);
+    font-size: 24px;
+    color: var(--accent2);
+    margin-bottom: 24px;
+  }
+
+  .modal-section-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .modal-desc {
+    font-size: 14px;
+    line-height: 1.75;
+    color: rgba(240,240,245,0.8);
+    margin-bottom: 20px;
+    white-space: pre-line;
+  }
+
+  .variants-grid {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .variant-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  .variant-label {
+    font-size: 10px;
+    font-family: var(--font-mono);
+    color: var(--accent2);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 6px;
+    display: block;
+  }
+
+  /* ─── SCROLLBAR ─── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  /* ─── RESPONSIVE ─── */
+  @media (max-width: 900px) {
+    nav { padding: 14px 20px; }
+    .hero { padding: 40px 20px 32px; }
+    .main { padding: 0 20px 60px; }
+    .form-container { grid-template-columns: 1fr; }
+    .stats-strip { grid-template-columns: repeat(2, 1fr); }
+    .field-row { grid-template-columns: 1fr; }
+    .form-aside { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+<div class="glow-orb"></div>
+
+<div class="app" id="app">
+  <!-- NAV -->
+  <nav>
+    <div class="nav-logo">
+      <div class="logo-mark">✦</div>
+      Nexus
+    </div>
+    <div class="nav-tabs">
+      <button class="nav-tab active" onclick="switchView('add')">Add Product</button>
+      <button class="nav-tab" onclick="switchView('products')">Products</button>
+      <button class="nav-tab" onclick="switchView('logs')">Logs</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span class="nav-badge" id="product-count-badge">0</span>
+      <span style="color:var(--muted);font-size:13px;">products</span>
+    </div>
+  </nav>
+
+  <!-- HERO -->
+  <div class="hero" id="hero-section">
+    <div class="hero-eyebrow">
+      <div class="pulse-dot"></div>
+      AI Content Pipeline · Live
+    </div>
+    <h1>Generate product content<br>with <span>AI precision</span></h1>
+    <p>Add a product. Our AI generates 3 unique descriptions, selects the best, routes it for approval, then publishes automatically.</p>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- ── ADD PRODUCT VIEW ── -->
+    <div class="view" id="view-add">
+      <div class="form-container">
+        <!-- Left: Form -->
+        <div class="form-card">
+          <div class="form-title">New Product</div>
+          <div class="form-sub">Fill in the details — AI handles the rest</div>
+
+          <div class="field-row">
+            <div class="field">
+              <label>Product Name</label>
+              <input type="text" id="f-name" placeholder="e.g. AirMax Pro X500" oninput="updatePreview()"/>
+            </div>
+            <div class="field">
+              <label>Category</label>
+              <select id="f-category" onchange="updatePreview()">
+                <option value="">Select category</option>
+                <option>Electronics</option>
+                <option>Fashion</option>
+                <option>Home & Living</option>
+                <option>Sports & Fitness</option>
+                <option>Beauty & Health</option>
+                <option>Books & Stationery</option>
+                <option>Food & Beverages</option>
+                <option>Toys & Kids</option>
+                <option>Automotive</option>
+                <option>Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Features</label>
+            <textarea id="f-features" placeholder="e.g. Active noise cancellation, 30hr battery, wireless charging case, IPX4 waterproof" oninput="updatePreview()"></textarea>
+          </div>
+
+          <div class="field">
+            <label>Price (₹)</label>
+            <div class="price-input-wrap">
+              <span class="price-prefix">₹</span>
+              <input type="number" id="f-price" placeholder="2999" min="0" oninput="updatePreview()"/>
+            </div>
+          </div>
+
+          <button class="btn-submit" id="submit-btn" onclick="submitProduct()">
+            <span id="btn-text">✦ Generate AI Content</span>
+          </button>
+        </div>
+
+        <!-- Right: Aside -->
+        <div class="form-aside">
+          <!-- Live Preview -->
+          <div class="aside-card">
+            <div class="aside-title">Live Preview</div>
+            <div class="preview-product-card">
+              <div id="prev-cat" class="preview-cat" style="display:none"></div>
+              <div class="preview-name" id="prev-name">Your product will appear here</div>
+              <div class="preview-price" id="prev-price" style="display:none"></div>
+              <div class="preview-features" id="prev-features"></div>
+              <div class="ai-badge" id="prev-ai" style="display:none">✦ AI description will be generated</div>
+            </div>
+          </div>
+
+          <!-- Workflow steps -->
+          <div class="aside-card">
+            <div class="aside-title">What happens next</div>
+            <div class="flow-step">
+              <div class="step-num">1</div>
+              <div class="step-text"><strong>Validate & Clean</strong>n8n validates your input data</div>
+            </div>
+            <div class="flow-step">
+              <div class="step-num">2</div>
+              <div class="step-text"><strong>3 AI Variants</strong>Claude generates 3 unique descriptions</div>
+            </div>
+            <div class="flow-step">
+              <div class="step-num">3</div>
+              <div class="step-text"><strong>Best Selected</strong>Algorithm picks the optimal version</div>
+            </div>
+            <div class="flow-step">
+              <div class="step-num">4</div>
+              <div class="step-text"><strong>Approval Email</strong>You approve or request changes</div>
+            </div>
+            <div class="flow-step">
+              <div class="step-num">5</div>
+              <div class="step-text"><strong>Auto Publish</strong>Goes live on the product listing</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PRODUCTS VIEW ── -->
+    <div class="view" id="view-products" style="display:none">
+      <!-- Stats -->
+      <div class="stats-strip">
+        <div class="stat-card">
+          <div class="stat-value" id="stat-total">0</div>
+          <div class="stat-label">Total Products</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" style="color:var(--green)" id="stat-published">0</div>
+          <div class="stat-label">Published</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" style="color:var(--amber)" id="stat-pending">0</div>
+          <div class="stat-label">Pending</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" style="color:var(--accent2)" id="stat-ai">0</div>
+          <div class="stat-label">AI Generated</div>
+        </div>
+      </div>
+
+      <!-- Header + Filters -->
+      <div class="products-header">
+        <div>
+          <div class="products-title">Product Catalog</div>
+          <div class="products-count" id="products-count-text">0 products</div>
+        </div>
+        <div class="filter-bar" id="filter-bar">
+          <button class="filter-btn active" onclick="setFilter('all', this)">All</button>
+          <button class="filter-btn" onclick="setFilter('published', this)">Published</button>
+          <button class="filter-btn" onclick="setFilter('pending', this)">Pending</button>
+          <button class="filter-btn" onclick="setFilter('rejected', this)">Rejected</button>
+        </div>
+      </div>
+
+      <div class="products-grid" id="products-grid">
+        <!-- Products rendered here -->
+      </div>
+    </div>
+
+    <!-- ── LOGS VIEW ── -->
+    <div class="view" id="view-logs" style="display:none">
+      <div class="logs-container">
+        <div class="logs-header">
+          <div class="logs-title">Activity Log</div>
+          <button class="btn-outline" onclick="renderLogs()">↻ Refresh</button>
+        </div>
+        <table class="logs-table">
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Product</th>
+              <th>Category</th>
+              <th>Status</th>
+              <th>Keywords</th>
+            </tr>
+          </thead>
+          <tbody id="logs-body">
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div>
+
+<!-- Toast Area -->
+<div class="toast-area" id="toast-area"></div>
+
+<!-- Product Modal -->
+<div class="modal-overlay" id="modal" style="display:none" onclick="closeModal(event)">
+  <div class="modal" id="modal-content">
+    <button class="modal-close" onclick="document.getElementById('modal').style.display='none'">×</button>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+// ─── DATA STORE ───
+let products = JSON.parse(localStorage.getItem('nexus_products') || '[]');
+let logs = JSON.parse(localStorage.getItem('nexus_logs') || '[]');
+let currentFilter = 'all';
+let currentView = 'add';
+
+// ─── VIEW SWITCHING ───
+function switchView(view) {
+  currentView = view;
+  document.querySelectorAll('.nav-tab').forEach((t,i) => {
+    t.classList.toggle('active', ['add','products','logs'][i] === view);
+  });
+  document.getElementById('view-add').style.display = view === 'add' ? 'block' : 'none';
+  document.getElementById('view-products').style.display = view === 'products' ? 'block' : 'none';
+  document.getElementById('view-logs').style.display = view === 'logs' ? 'block' : 'none';
+  document.getElementById('hero-section').style.display = view === 'add' ? 'block' : 'none';
+
+  if (view === 'products') { renderProducts(); }
+  if (view === 'logs') { renderLogs(); }
+}
+
+// ─── LIVE PREVIEW ───
+function updatePreview() {
+  const name = document.getElementById('f-name').value;
+  const price = document.getElementById('f-price').value;
+  const cat = document.getElementById('f-category').value;
+  const features = document.getElementById('f-features').value;
+
+  const prevName = document.getElementById('prev-name');
+  const prevPrice = document.getElementById('prev-price');
+  const prevCat = document.getElementById('prev-cat');
+  const prevFeatures = document.getElementById('prev-features');
+  const prevAI = document.getElementById('prev-ai');
+
+  if (name) {
+    prevName.textContent = name;
+    prevName.classList.remove('placeholder');
+  } else {
+    prevName.textContent = 'Your product will appear here';
+    prevName.classList.add('placeholder');
+  }
+
+  if (price) {
+    prevPrice.textContent = '₹' + parseFloat(price).toLocaleString('en-IN');
+    prevPrice.style.display = 'block';
+  } else {
+    prevPrice.style.display = 'none';
+  }
+
+  if (cat) {
+    prevCat.textContent = cat;
+    prevCat.style.display = 'inline-block';
+  } else {
+    prevCat.style.display = 'none';
+  }
+
+  if (features) {
+    prevFeatures.innerHTML = features.split(',').map(f => 
+      `<span style="display:inline-block;margin:2px 4px 2px 0;padding:2px 8px;background:var(--bg3);border-radius:4px;font-size:11px;border:1px solid var(--border)">${f.trim()}</span>`
+    ).join('');
+  } else {
+    prevFeatures.innerHTML = '';
+  }
+
+  prevAI.style.display = (name || price || cat) ? 'flex' : 'none';
+}
+
+// ─── SUBMIT ───
+async function submitProduct() {
+  const name = document.getElementById('f-name').value.trim();
+  const price = document.getElementById('f-price').value;
+  const category = document.getElementById('f-category').value;
+  const features = document.getElementById('f-features').value.trim();
+
+  if (!name) return showToast('error', '⚠️', 'Product name is required');
+  if (!price || isNaN(price) || price <= 0) return showToast('error', '⚠️', 'Enter a valid price');
+  if (!category) return showToast('error', '⚠️', 'Please select a category');
+  if (!features) return showToast('error', '⚠️', 'Add at least one feature');
+
+  const btn = document.getElementById('submit-btn');
+  const btnText = document.getElementById('btn-text');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div><span>Processing...</span>';
+
+  const id = 'prod_' + Date.now();
+  const product = {
+    id, name, price: parseFloat(price), category, features,
+    status: 'processing',
+    created_at: new Date().toISOString(),
+    ai_description: null,
+    seo_keywords: null,
+    tags: null,
+    variants: null
+  };
+
+  products.unshift(product);
+  saveProducts();
+  updateBadge();
+  showToast('success', '✦', 'Product added! Simulating AI generation...');
+
+  // ─── SIMULATE AI (real app: calls n8n webhook) ───
+  setTimeout(async () => {
+    await simulateAIGeneration(id);
+  }, 1200);
+
+  // Reset form
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-price').value = '';
+  document.getElementById('f-category').value = '';
+  document.getElementById('f-features').value = '';
+  updatePreview();
+
+  btn.disabled = false;
+  btn.innerHTML = '<span id="btn-text">✦ Generate AI Content</span>';
+}
+
+async function simulateAIGeneration(id) {
+  const product = products.find(p => p.id === id);
+  if (!product) return;
+
+  // In real app: POST to n8n webhook
+  // For demo: simulate 3 variants
+  await sleep(2000);
+
+  const variants = [
+    `Introducing the ${product.name} — engineered for those who demand excellence. Featuring ${product.features}, this ${product.category.toLowerCase()} product delivers unmatched performance. Crafted with premium materials and precision engineering, it redefines what you expect from the category. Whether for professional or personal use, it adapts effortlessly to your lifestyle.\n\n✓ Professional-grade performance\n✓ Built to last\n✓ ${product.features.split(',')[0]?.trim()} technology\n\nOrder now and experience the difference.`,
+    
+    `Hey! Meet your new favourite — the ${product.name}. We packed in everything you actually need: ${product.features}. No fluff, just the good stuff. Perfect for everyday use at just ₹${product.price.toLocaleString('en-IN')}, it's the smart pick in ${product.category}.\n\nWhy you'll love it:\n• ${product.features.split(',').slice(0,3).join('\n• ')}\n\nGrab yours today! 🎉`,
+    
+    `Presenting the ${product.name} — a masterpiece in ${product.category}. With ${product.features}, this exclusive piece embodies sophistication and superior craftsmanship. Every detail has been thoughtfully designed to elevate your experience. Reserved for the discerning few who accept nothing less than perfection.\n\nExclusive features:\n◆ ${product.features.split(',').slice(0,2).join('\n◆ ')}\n\nOwn the extraordinary.`
+  ];
+
+  const keywords = `${product.name}, ${product.category}, ${product.features.split(',').slice(0,3).map(f => f.trim()).join(', ')}, buy online, best price`;
+  const tags = [product.category, ...product.features.split(',').slice(0,3).map(f => f.trim())];
+
+  // Pick best (longest for demo)
+  const best = variants.reduce((a, b) => a.length > b.length ? a : b);
+
+  product.variants = variants;
+  product.ai_description = best;
+  product.seo_keywords = keywords;
+  product.tags = tags;
+  product.status = 'pending';
+
+  // Add log
+  logs.unshift({
+    id: 'log_' + Date.now(),
+    timestamp: new Date().toISOString(),
+    product_id: id,
+    product_name: product.name,
+    category: product.category,
+    status: 'pending_approval',
+    keywords
+  });
+
+  saveProducts();
+  saveLogs();
+  showToast('success', '📧', `AI content ready! Approval email sent for "${product.name}"`);
+
+  if (currentView === 'products') renderProducts();
+
+  // Simulate approval after 8 seconds (in real app: user clicks email link)
+  await sleep(8000);
+  product.status = 'published';
+  saveProducts();
+  logs.unshift({
+    id: 'log_' + Date.now(),
+    timestamp: new Date().toISOString(),
+    product_id: id,
+    product_name: product.name,
+    category: product.category,
+    status: 'published',
+    keywords
+  });
+  saveLogs();
+  showToast('success', '✅', `"${product.name}" approved & published!`);
+  if (currentView === 'products') renderProducts();
+  updateBadge();
+}
+
+// ─── RENDER PRODUCTS ───
+function renderProducts() {
+  updateStats();
+  const grid = document.getElementById('products-grid');
+  let filtered = currentFilter === 'all' ? products : products.filter(p => p.status === currentFilter);
+
+  document.getElementById('products-count-text').textContent = `${filtered.length} product${filtered.length !== 1 ? 's' : ''}`;
+
+  if (filtered.length === 0) {
+    grid.innerHTML = `
+      <div class="empty-state" style="grid-column:1/-1">
+        <div class="empty-icon">◎</div>
+        <h3>${currentFilter === 'all' ? 'No products yet' : 'No ' + currentFilter + ' products'}</h3>
+        <p>${currentFilter === 'all' ? 'Add your first product to get started.' : 'Products will appear here once ' + currentFilter + '.'}</p>
+        ${currentFilter === 'all' ? '<button class="btn-outline" onclick="switchView(\'add\')">+ Add Product</button>' : ''}
+      </div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(p => productCardHTML(p)).join('');
+}
+
+function productCardHTML(p) {
+  const statusLabel = { published: 'Published', pending: 'Pending Approval', rejected: 'Rejected', processing: 'AI Processing...' };
+  const price = p.price.toLocaleString('en-IN');
+  const date = new Date(p.created_at).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
+  const keywords = p.seo_keywords ? p.seo_keywords.split(',').slice(0,3) : [];
+  const isProcessing = p.status === 'processing';
+
+  return `
+  <div class="product-card" onclick="openModal('${p.id}')">
+    <div class="card-header">
+      <div class="card-category">
+        <div class="status-dot ${p.status}"></div>
+        ${p.category}
+      </div>
+    </div>
+    <div class="card-name">${p.name}</div>
+    <div class="card-price">₹${price}</div>
+    <div class="card-divider"></div>
+    ${isProcessing ? `
+      <div class="shimmer-line" style="width:90%"></div>
+      <div class="shimmer-line" style="width:70%"></div>
+      <div class="shimmer-line" style="width:80%"></div>
+    ` : p.ai_description ? `
+      <div class="card-description ai-desc">${p.ai_description.slice(0, 120)}${p.ai_description.length > 120 ? '...' : ''}</div>
+      ${keywords.length ? `<div class="card-keywords">${keywords.map(k => `<span class="keyword-tag">${k.trim()}</span>`).join('')}</div>` : ''}
+    ` : `<div class="card-description" style="font-style:italic">Features: ${p.features.slice(0,80)}...</div>`}
+    <div class="card-footer">
+      <span class="status-badge ${p.status}">${isProcessing ? '⟳ ' : ''}${statusLabel[p.status] || p.status}</span>
+      <span class="card-date">${date}</span>
+    </div>
+  </div>`;
+}
+
+function setFilter(f, el) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  renderProducts();
+}
+
+// ─── STATS ───
+function updateStats() {
+  document.getElementById('stat-total').textContent = products.length;
+  document.getElementById('stat-published').textContent = products.filter(p => p.status === 'published').length;
+  document.getElementById('stat-pending').textContent = products.filter(p => p.status === 'pending').length;
+  document.getElementById('stat-ai').textContent = products.filter(p => p.ai_description).length;
+}
+
+function updateBadge() {
+  document.getElementById('product-count-badge').textContent = products.length;
+}
+
+// ─── MODAL ───
+function openModal(id) {
+  const p = products.find(p => p.id === id);
+  if (!p) return;
+  const price = p.price.toLocaleString('en-IN');
+  const date = new Date(p.created_at).toLocaleString('en-IN');
+
+  document.getElementById('modal-body').innerHTML = `
+    <div class="modal-category">✦ ${p.category}</div>
+    <div class="modal-name">${p.name}</div>
+    <div class="modal-price">₹${price}</div>
+    
+    ${p.ai_description ? `
+      <div class="modal-section-title">Selected AI Description</div>
+      <div class="modal-desc">${p.ai_description}</div>
+    ` : ''}
+
+    ${p.variants ? `
+      <div class="modal-section-title">All 3 Variants Generated</div>
+      <div class="variants-grid">
+        ${p.variants.map((v, i) => `
+          <div class="variant-card">
+            <span class="variant-label">Variant ${i+1} ${p.ai_description === v ? '✦ Selected' : ''}</span>
+            ${v.slice(0, 200)}${v.length > 200 ? '...' : ''}
+          </div>
+        `).join('')}
+      </div>
+    ` : ''}
+
+    ${p.seo_keywords ? `
+      <div class="modal-section-title">SEO Keywords</div>
+      <div class="card-keywords" style="margin-bottom:16px">
+        ${p.seo_keywords.split(',').map(k => `<span class="keyword-tag">${k.trim()}</span>`).join('')}
+      </div>
+    ` : ''}
+
+    <div style="display:flex;align-items:center;justify-content:space-between;padding-top:16px;border-top:1px solid var(--border);margin-top:8px">
+      <span class="status-badge ${p.status}">${p.status}</span>
+      <span class="log-time">${date}</span>
+    </div>
+
+    ${p.status === 'pending' ? `
+      <div style="display:flex;gap:10px;margin-top:16px">
+        <button onclick="approveProduct('${p.id}')" style="flex:1;padding:11px;background:var(--green-bg);border:1px solid rgba(52,211,153,0.3);color:var(--green);border-radius:8px;cursor:pointer;font-family:var(--font-body);font-size:14px;font-weight:500">✓ Approve & Publish</button>
+        <button onclick="rejectProduct('${p.id}')" style="flex:1;padding:11px;background:var(--red-bg);border:1px solid rgba(248,113,113,0.3);color:var(--red);border-radius:8px;cursor:pointer;font-family:var(--font-body);font-size:14px;font-weight:500">✕ Reject</button>
+      </div>
+    ` : ''}
+  `;
+
+  document.getElementById('modal').style.display = 'flex';
+}
+
+function closeModal(e) {
+  if (e.target.id === 'modal') document.getElementById('modal').style.display = 'none';
+}
+
+function approveProduct(id) {
+  const p = products.find(p => p.id === id);
+  if (p) {
+    p.status = 'published';
+    saveProducts();
+    logs.unshift({ id: 'log_'+Date.now(), timestamp: new Date().toISOString(), product_id: id, product_name: p.name, category: p.category, status: 'published', keywords: p.seo_keywords || '' });
+    saveLogs();
+    showToast('success', '✅', `"${p.name}" published!`);
+    document.getElementById('modal').style.display = 'none';
+    if (currentView === 'products') renderProducts();
+  }
+}
+
+function rejectProduct(id) {
+  const p = products.find(p => p.id === id);
+  if (p) {
+    p.status = 'rejected';
+    saveProducts();
+    logs.unshift({ id: 'log_'+Date.now(), timestamp: new Date().toISOString(), product_id: id, product_name: p.name, category: p.category, status: 'rejected', keywords: '' });
+    saveLogs();
+    showToast('error', '✕', `"${p.name}" rejected`);
+    document.getElementById('modal').style.display = 'none';
+    if (currentView === 'products') renderProducts();
+  }
+}
+
+// ─── LOGS ───
+function renderLogs() {
+  const tbody = document.getElementById('logs-body');
+  if (logs.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:40px;color:var(--muted)">No activity yet</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = logs.map(l => {
+    const statusColor = l.status === 'published' ? 'green' : l.status === 'rejected' ? 'red' : 'amber';
+    const d = new Date(l.timestamp);
+    const time = d.toLocaleDateString('en-IN', {day:'numeric',month:'short'}) + ' ' + d.toLocaleTimeString('en-IN', {hour:'2-digit',minute:'2-digit'});
+    return `
+    <tr>
+      <td class="log-time">${time}</td>
+      <td class="log-product">${l.product_name}</td>
+      <td style="color:var(--muted);font-size:13px">${l.category}</td>
+      <td><span class="log-status status-badge ${statusColor === 'green' ? 'published' : statusColor === 'red' ? 'rejected' : 'pending'}">${l.status.replace('_', ' ')}</span></td>
+      <td style="color:var(--muted);font-size:12px;font-family:var(--font-mono)">${(l.keywords || '').split(',').slice(0,2).join(', ')}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ─── TOAST ───
+function showToast(type, icon, msg) {
+  const area = document.getElementById('toast-area');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  const color = type === 'success' ? 'var(--green)' : 'var(--red)';
+  toast.innerHTML = `<span style="font-size:18px">${icon}</span><span>${msg}</span>`;
+  area.appendChild(toast);
+  setTimeout(() => toast.remove(), 4000);
+}
+
+// ─── PERSIST ───
+function saveProducts() { localStorage.setItem('nexus_products', JSON.stringify(products)); }
+function saveLogs() { localStorage.setItem('nexus_logs', JSON.stringify(logs)); }
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ─── INIT ───
+updateBadge();
+updatePreview();
+</script>
+</body>
+</html>
