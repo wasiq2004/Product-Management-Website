@@ -120,22 +120,32 @@
   .product-card::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,var(--accent-glow),transparent);opacity:0;transition:opacity 0.3s;}
   .product-card:hover{border-color:var(--border2);transform:translateY(-3px);box-shadow:0 12px 40px rgba(0,0,0,0.3);}
   .product-card:hover::before{opacity:1;}
+
+  /* published card gets a subtle green top border */
+  .product-card.is-published{border-top:2px solid rgba(52,211,153,0.4);}
+
   .card-cat{display:inline-flex;align-items:center;gap:5px;background:var(--bg3);border:1px solid var(--border);border-radius:20px;padding:3px 10px;font-size:11px;color:var(--muted);font-family:var(--font-mono);}
   .sdot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
   .sdot.published{background:var(--green);box-shadow:0 0 6px var(--green);}
+  .sdot.pending_approval{background:var(--amber);}
   .sdot.pending{background:var(--amber);}
   .sdot.rejected{background:var(--red);}
   .sdot.processing{background:var(--accent2);animation:pulse 1.5s infinite;}
   .card-name{font-family:var(--font-display);font-size:19px;font-weight:700;line-height:1.2;margin-bottom:4px;letter-spacing:-0.3px;position:relative;margin-top:10px;}
   .card-price{font-family:var(--font-mono);font-size:20px;font-weight:500;color:var(--accent2);margin-bottom:14px;position:relative;}
   .card-div{height:1px;background:var(--border);margin-bottom:14px;}
+
+  /* AI description block on card */
+  .card-ai-block{background:rgba(124,106,247,0.06);border:1px solid rgba(124,106,247,0.15);border-radius:8px;padding:12px;margin-bottom:10px;position:relative;}
+  .card-ai-label{font-size:10px;font-family:var(--font-mono);color:var(--accent2);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;display:flex;align-items:center;gap:5px;}
   .card-desc{font-size:13px;color:var(--muted);line-height:1.65;position:relative;}
-  .card-desc.ai{color:rgba(240,240,245,0.75);}
-  .card-kw{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;}
+  .card-desc.ai{color:rgba(240,240,245,0.8);}
+  .card-kw{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
   .kw{background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:2px 8px;font-size:10px;color:var(--muted);font-family:var(--font-mono);}
   .card-footer{display:flex;align-items:center;justify-content:space-between;margin-top:16px;padding-top:14px;border-top:1px solid var(--border);}
   .sbadge{display:inline-flex;align-items:center;gap:5px;border-radius:20px;padding:3px 10px;font-size:11px;font-family:var(--font-mono);font-weight:500;}
   .sbadge.published{background:var(--green-bg);color:var(--green);}
+  .sbadge.pending_approval{background:var(--amber-bg);color:var(--amber);}
   .sbadge.pending{background:var(--amber-bg);color:var(--amber);}
   .sbadge.rejected{background:var(--red-bg);color:var(--red);}
   .sbadge.processing{background:rgba(124,106,247,0.1);color:var(--accent2);}
@@ -169,6 +179,10 @@
   .mprice{font-family:var(--font-mono);font-size:24px;color:var(--accent2);margin-bottom:24px;}
   .msec{font-size:11px;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);font-family:var(--font-mono);margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border);}
   .mdesc{font-size:14px;line-height:1.75;color:rgba(240,240,245,0.8);margin-bottom:20px;white-space:pre-line;}
+
+  /* AI description highlight in modal */
+  .mai-block{background:rgba(124,106,247,0.07);border:1px solid rgba(124,106,247,0.2);border-radius:10px;padding:16px;margin-bottom:20px;}
+  .mai-label{font-size:10px;font-family:var(--font-mono);color:var(--accent2);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:10px;display:flex;align-items:center;gap:6px;}
 
   ::-webkit-scrollbar{width:6px;}
   ::-webkit-scrollbar-track{background:transparent;}
@@ -206,7 +220,7 @@
 <div class="hero" id="hero">
   <div class="hero-eyebrow"><div class="pdot"></div>AI Content Pipeline · Google Sheets + n8n</div>
   <h1>Generate product content<br>with <span>AI precision</span></h1>
-  <p>Add a product. n8n validates, Claude generates 3 descriptions, the best is routed for approval, then published automatically.</p>
+  <p>Add a product. n8n validates, Gemini generates 3 descriptions, the best is routed for approval, then published automatically.</p>
 </div>
 
 <div class="main">
@@ -214,7 +228,7 @@
   <!-- ADD VIEW -->
   <div class="view" id="view-add">
     <div id="banner" class="banner" style="display:none">
-      ⚠️ <span>Google Sheets not connected yet. Set <code>SHEETS_API_URL</code> in the script below. Running in <strong>local demo mode</strong> — data saves to your browser.</span>
+      ⚠️ <span>Google Sheets not connected yet. Set <code>SHEETS_API_URL</code> in the script. Running in <strong>local demo mode</strong>.</span>
     </div>
     <div class="form-container">
       <div class="form-card">
@@ -263,7 +277,7 @@
           <div class="aside-title">Pipeline</div>
           <div class="flow-step"><div class="snum">1</div><div class="stext"><strong>Webhook fires</strong>n8n triggered on submit</div></div>
           <div class="flow-step"><div class="snum">2</div><div class="stext"><strong>Validate &amp; clean</strong>All fields checked</div></div>
-          <div class="flow-step"><div class="snum">3</div><div class="stext"><strong>3 AI variants</strong>Claude writes 3 descriptions</div></div>
+          <div class="flow-step"><div class="snum">3</div><div class="stext"><strong>3 AI variants</strong>Gemini writes 3 descriptions</div></div>
           <div class="flow-step"><div class="snum">4</div><div class="stext"><strong>Best selected</strong>Algorithm picks winner</div></div>
           <div class="flow-step"><div class="snum">5</div><div class="stext"><strong>Approval email</strong>Approve or reject</div></div>
           <div class="flow-step"><div class="snum">6</div><div class="stext"><strong>Auto-published</strong>Sheets + site updated</div></div>
@@ -289,7 +303,7 @@
         <div class="filter-bar">
           <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
           <button class="filter-btn" onclick="setFilter('published',this)">Published</button>
-          <button class="filter-btn" onclick="setFilter('pending',this)">Pending</button>
+          <button class="filter-btn" onclick="setFilter('pending_approval',this)">Pending</button>
           <button class="filter-btn" onclick="setFilter('rejected',this)">Rejected</button>
         </div>
         <button class="btn-outline" onclick="loadProducts()">↻ Refresh</button>
@@ -303,14 +317,14 @@
     <div class="logs-box">
       <div class="logs-head">
         <div class="logs-title">Activity Log</div>
-        <button class="btn-outline" onclick="loadProducts();renderLogs()">↻ Refresh</button>
+        <button class="btn-outline" onclick="loadProducts()">↻ Refresh</button>
       </div>
       <table><thead><tr><th>Timestamp</th><th>Product</th><th>Category</th><th>Status</th><th>Keywords</th></tr></thead>
       <tbody id="ltbody"><tr><td colspan="5" style="text-align:center;padding:40px;color:var(--muted)">No activity yet</td></tr></tbody></table>
     </div>
   </div>
 
-</div><!-- /main -->
+</div>
 </div>
 
 <div class="toast-area" id="toasts"></div>
@@ -320,17 +334,39 @@
 </div>
 
 <script>
-// ═══════════════════════════════════════════════════════
-//  CONFIG — paste your Apps Script Web App URL here
-//  after completing Step 5 in the guide
-// ═══════════════════════════════════════════════════════
 const SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbz17ybGSGEZNwb1IGKz0dfpZqhbUwiCNq7rjE04TjiUQPczl6wZeyk9kP0Vhzr-rcI7/exec";
-// ═══════════════════════════════════════════════════════
 
 let products = [];
 let filter = 'all';
 let view = 'add';
 const ok = SHEETS_API_URL !== "YOUR_APPS_SCRIPT_WEB_APP_URL_HERE";
+
+// ── STATUS HELPERS ──
+// Maps every possible status from Apps Script to display info
+function getStatusInfo(status) {
+  const s = String(status || '').toLowerCase().trim();
+  const map = {
+    'published':        { label: 'Published',        cls: 'published',        dot: 'published' },
+    'pending_approval': { label: 'Pending Approval',  cls: 'pending_approval', dot: 'pending_approval' },
+    'pending':          { label: 'Pending Approval',  cls: 'pending_approval', dot: 'pending_approval' },
+    'processing':       { label: 'AI Processing…',    cls: 'processing',       dot: 'processing' },
+    'rejected':         { label: 'Rejected',          cls: 'rejected',         dot: 'rejected' },
+  };
+  return map[s] || { label: status || 'Unknown', cls: 'processing', dot: 'processing' };
+}
+
+function isPublished(p) {
+  return String(p.status || '').toLowerCase().trim() === 'published';
+}
+
+function isPending(p) {
+  const s = String(p.status || '').toLowerCase().trim();
+  return s === 'pending_approval' || s === 'pending';
+}
+
+function hasAI(p) {
+  return p.ai_description && String(p.ai_description).trim() !== '';
+}
 
 // ── INIT ──
 window.onload = async () => {
@@ -348,7 +384,7 @@ window.onload = async () => {
 
 async function pingSheets() {
   try {
-    const r = await fetch(SHEETS_API_URL, {signal:AbortSignal.timeout(6000)});
+    const r = await fetch(SHEETS_API_URL, {signal: AbortSignal.timeout(6000)});
     if (r.ok) {
       setInd(true);
       await loadProducts();
@@ -357,23 +393,29 @@ async function pingSheets() {
 }
 
 function setInd(on) {
-  document.getElementById('ind-dot').className = 'ind-dot ' + (on?'on':'off');
+  document.getElementById('ind-dot').className = 'ind-dot ' + (on ? 'on' : 'off');
   document.getElementById('ind-txt').textContent = on ? 'Sheets connected' : 'Sheets offline';
-  document.getElementById('api-ind').className = 'api-indicator ' + (on?'connected':'disconnected');
+  document.getElementById('api-ind').className = 'api-indicator ' + (on ? 'connected' : 'disconnected');
 }
 
 // ── LOAD PRODUCTS ──
 async function loadProducts() {
-  if (!ok) { products = JSON.parse(localStorage.getItem('nx_products')||'[]'); renderProducts(); return; }
+  if (!ok) {
+    products = JSON.parse(localStorage.getItem('nx_products') || '[]');
+    renderProducts();
+    renderLogs();
+    return;
+  }
   try {
     const r = await fetch(SHEETS_API_URL + '?t=' + Date.now());
     const data = await r.json();
     products = Array.isArray(data) ? data : [];
     updateBadge();
+    updateStats();
     if (view === 'products') renderProducts();
     if (view === 'logs') renderLogs();
   } catch(e) {
-    showToast('error','❌','Could not load from Sheets: ' + e.message);
+    showToast('error', '❌', 'Could not load from Sheets: ' + e.message);
   }
 }
 
@@ -383,38 +425,42 @@ async function submitProduct() {
   const price = document.getElementById('f-price').value;
   const cat = document.getElementById('f-cat').value;
   const feat = document.getElementById('f-feat').value.trim();
-  if (!name) return showToast('error','⚠️','Product name required');
-  if (!price||isNaN(price)||+price<=0) return showToast('error','⚠️','Valid price required');
-  if (!cat) return showToast('error','⚠️','Select a category');
-  if (!feat) return showToast('error','⚠️','Add at least one feature');
+  if (!name) return showToast('error', '⚠️', 'Product name required');
+  if (!price || isNaN(price) || +price <= 0) return showToast('error', '⚠️', 'Valid price required');
+  if (!cat) return showToast('error', '⚠️', 'Select a category');
+  if (!feat) return showToast('error', '⚠️', 'Add at least one feature');
 
   document.getElementById('sub-btn').disabled = true;
   document.getElementById('btn-inner').innerHTML = '<div class="spinner"></div> Submitting…';
 
-  const payload = {name, price:+price, category:cat, features:feat};
+  const payload = {name, price: +price, category: cat, features: feat};
 
   try {
     if (ok) {
-      const r = await fetch(SHEETS_API_URL, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify(payload)});
+      const r = await fetch(SHEETS_API_URL, {
+        method: 'POST',
+        headers: {'Content-Type': 'text/plain'},
+        body: JSON.stringify(payload)
+      });
       const d = await r.json();
       if (!d.success) throw new Error(d.errors?.join(', ') || d.error || 'Error');
-      showToast('success','✦','Sent to Sheets! n8n will generate AI content now.');
-      showToast('info','📧','Check your email in ~30s for the approval link');
+      showToast('success', '✦', 'Sent! n8n is generating AI content now.');
+      showToast('info', '📧', 'Check your email in ~30s for the approval link');
+      setTimeout(() => loadProducts(), 3000);
     } else {
-      const id = 'prod_'+Date.now();
-      const p = {id, ...payload, status:'processing', created_at:new Date().toISOString(), ai_description:null, seo_keywords:null};
+      const id = 'prod_' + Date.now();
+      const p = {id, ...payload, status: 'processing', created_at: new Date().toISOString(), ai_description: null, seo_keywords: null};
       products.unshift(p);
       localStorage.setItem('nx_products', JSON.stringify(products));
-      showToast('success','✦','Product added (demo mode)');
+      showToast('success', '✦', 'Product added (demo mode)');
       updateBadge();
       setTimeout(() => demoAI(id), 2500);
     }
-    // Clear form
-    ['f-name','f-price','f-feat'].forEach(id=>document.getElementById(id).value='');
-    document.getElementById('f-cat').value='';
+    ['f-name', 'f-price', 'f-feat'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('f-cat').value = '';
     updatePreview();
   } catch(e) {
-    showToast('error','❌','Error: '+e.message);
+    showToast('error', '❌', 'Error: ' + e.message);
   }
 
   document.getElementById('sub-btn').disabled = false;
@@ -423,149 +469,199 @@ async function submitProduct() {
 
 // ── PREVIEW ──
 function updatePreview() {
-  const n=document.getElementById('f-name').value, p=document.getElementById('f-price').value,
-        c=document.getElementById('f-cat').value, f=document.getElementById('f-feat').value;
-  const pn=document.getElementById('pv-name');
-  if(n){pn.textContent=n;pn.classList.remove('ph');}else{pn.textContent='Your product appears here';pn.classList.add('ph');}
-  const pp=document.getElementById('pv-price');
-  if(p){pp.textContent='₹'+parseFloat(p).toLocaleString('en-IN');pp.style.display='block';}else pp.style.display='none';
-  const pc=document.getElementById('pv-cat');
-  if(c){pc.textContent=c;pc.style.display='inline-block';}else pc.style.display='none';
-  const pf=document.getElementById('pv-feat');
-  pf.innerHTML = f ? f.split(',').map(x=>`<span style="display:inline-block;margin:2px 4px 2px 0;padding:2px 8px;background:var(--bg);border-radius:4px;font-size:11px;border:1px solid var(--border)">${x.trim()}</span>`).join('') : '';
-  document.getElementById('pv-ai').style.display=(n||p||c)?'flex':'none';
+  const n = document.getElementById('f-name').value,
+        p = document.getElementById('f-price').value,
+        c = document.getElementById('f-cat').value,
+        f = document.getElementById('f-feat').value;
+  const pn = document.getElementById('pv-name');
+  if (n) { pn.textContent = n; pn.classList.remove('ph'); }
+  else { pn.textContent = 'Your product appears here'; pn.classList.add('ph'); }
+  const pp = document.getElementById('pv-price');
+  if (p) { pp.textContent = '₹' + parseFloat(p).toLocaleString('en-IN'); pp.style.display = 'block'; }
+  else pp.style.display = 'none';
+  const pc = document.getElementById('pv-cat');
+  if (c) { pc.textContent = c; pc.style.display = 'inline-block'; }
+  else pc.style.display = 'none';
+  const pf = document.getElementById('pv-feat');
+  pf.innerHTML = f ? f.split(',').map(x => `<span style="display:inline-block;margin:2px 4px 2px 0;padding:2px 8px;background:var(--bg);border-radius:4px;font-size:11px;border:1px solid var(--border)">${x.trim()}</span>`).join('') : '';
+  document.getElementById('pv-ai').style.display = (n || p || c) ? 'flex' : 'none';
 }
 
 // ── RENDER PRODUCTS ──
 function renderProducts() {
   updateStats();
   const grid = document.getElementById('pgrid');
-  const list = filter==='all' ? products : products.filter(p=>p.status===filter);
-  document.getElementById('pcount').textContent = list.length+' product'+(list.length!==1?'s':'');
-  if(!list.length){
-    grid.innerHTML=`<div class="empty"><div class="empty-icon">◎</div><h3>${filter==='all'?'No products yet':'No '+filter+' products'}</h3><p>${filter==='all'?'Add your first product to get started.':'Products will appear here once '+filter+'.'}</p>${filter==='all'?'<button class="btn-outline" onclick="switchView(\'add\')">+ Add Product</button>':''}</div>`;
+
+  // Filter — match both 'pending' and 'pending_approval' when filter is 'pending_approval'
+  let list;
+  if (filter === 'all') {
+    list = products;
+  } else if (filter === 'pending_approval') {
+    list = products.filter(p => isPending(p));
+  } else {
+    list = products.filter(p => String(p.status || '').toLowerCase().trim() === filter);
+  }
+
+  document.getElementById('pcount').textContent = list.length + ' product' + (list.length !== 1 ? 's' : '');
+
+  if (!list.length) {
+    grid.innerHTML = `<div class="empty"><div class="empty-icon">◎</div><h3>${filter === 'all' ? 'No products yet' : 'No ' + filter + ' products'}</h3><p>${filter === 'all' ? 'Add your first product to get started.' : 'Products will appear here once ' + filter + '.'}</p>${filter === 'all' ? '<button class="btn-outline" onclick="switchView(\'add\')">+ Add Product</button>' : ''}</div>`;
     return;
   }
+
   grid.innerHTML = list.map(p => {
-    const labels={published:'Published',pending:'Pending Approval',rejected:'Rejected',processing:'AI Processing…'};
-    const price = parseFloat(p.price||0).toLocaleString('en-IN');
-    const date = p.created_at ? new Date(p.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}) : '—';
-    const kws = p.seo_keywords ? String(p.seo_keywords).split(',').slice(0,3) : [];
-    const proc = p.status==='processing';
-    return `<div class="product-card" onclick="openModal('${p.id}')">
-      <div class="card-cat"><div class="sdot ${p.status}"></div>${p.category||'Other'}</div>
+    const si = getStatusInfo(p.status);
+    const price = parseFloat(p.price || 0).toLocaleString('en-IN');
+    const date = p.created_at ? new Date(p.created_at).toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric'}) : '—';
+    const kws = p.seo_keywords ? String(p.seo_keywords).split(',').slice(0, 3) : [];
+    const isProc = String(p.status || '').toLowerCase() === 'processing';
+    const pub = isPublished(p);
+    const aiDesc = hasAI(p) ? String(p.ai_description) : null;
+
+    return `<div class="product-card ${pub ? 'is-published' : ''}" onclick="openModal('${p.id}')">
+      <div class="card-cat"><div class="sdot ${si.dot}"></div>${p.category || 'Other'}</div>
       <div class="card-name">${p.name}</div>
       <div class="card-price">₹${price}</div>
       <div class="card-div"></div>
-      ${proc?'<div class="shl" style="width:90%"></div><div class="shl" style="width:70%"></div><div class="shl" style="width:80%"></div>'
-        :p.ai_description?`<div class="card-desc ai">${String(p.ai_description).slice(0,130)}${String(p.ai_description).length>130?'…':''}</div>${kws.length?'<div class="card-kw">'+kws.map(k=>`<span class="kw">${k.trim()}</span>`).join('')+'</div>':''}`
-        :`<div class="card-desc" style="font-style:italic;font-size:12px">Features: ${String(p.features||'').slice(0,80)}…</div>`}
-      <div class="card-footer"><span class="sbadge ${p.status}">${proc?'⟳ ':''}${labels[p.status]||p.status}</span><span class="card-date">${date}</span></div>
+      ${isProc
+        ? '<div class="shl" style="width:90%"></div><div class="shl" style="width:70%"></div><div class="shl" style="width:80%"></div>'
+        : aiDesc
+          ? `<div class="card-ai-block">
+               <div class="card-ai-label">✦ AI Description</div>
+               <div class="card-desc ai">${aiDesc.slice(0, 130)}${aiDesc.length > 130 ? '…' : ''}</div>
+             </div>
+             ${kws.length ? '<div class="card-kw">' + kws.map(k => `<span class="kw">${k.trim()}</span>`).join('') + '</div>' : ''}`
+          : `<div class="card-desc" style="font-style:italic;font-size:12px;color:var(--muted)">Features: ${String(p.features || '').slice(0, 80)}…</div>`
+      }
+      <div class="card-footer">
+        <span class="sbadge ${si.cls}">${isProc ? '⟳ ' : ''}${si.label}</span>
+        <span class="card-date">${date}</span>
+      </div>
     </div>`;
   }).join('');
 }
 
+// ── RENDER LOGS ──
 function renderLogs() {
   const tb = document.getElementById('ltbody');
-  if(!products.length){tb.innerHTML='<tr><td colspan="5" style="text-align:center;padding:40px;color:var(--muted)">No activity yet</td></tr>';return;}
-  tb.innerHTML=[...products].slice(0,50).map(p=>{
-    const d=new Date(p.created_at||'');
-    const t=isNaN(d)?'—':d.toLocaleDateString('en-IN',{day:'numeric',month:'short'})+' '+d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
-    const cls=p.status==='published'?'published':p.status==='rejected'?'rejected':'pending';
-    const kw=String(p.seo_keywords||'').split(',').slice(0,2).join(', ');
-    return `<tr><td style="color:var(--muted);font-family:var(--font-mono);font-size:12px">${t}</td><td style="font-weight:500">${p.name}</td><td style="color:var(--muted);font-size:13px">${p.category||'—'}</td><td><span class="sbadge ${cls}">${p.status}</span></td><td style="color:var(--muted);font-size:12px;font-family:var(--font-mono)">${kw||'—'}</td></tr>`;
+  if (!products.length) {
+    tb.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:40px;color:var(--muted)">No activity yet</td></tr>';
+    return;
+  }
+  tb.innerHTML = [...products].slice(0, 50).map(p => {
+    const d = new Date(p.created_at || '');
+    const t = isNaN(d) ? '—' : d.toLocaleDateString('en-IN', {day: 'numeric', month: 'short'}) + ' ' + d.toLocaleTimeString('en-IN', {hour: '2-digit', minute: '2-digit'});
+    const si = getStatusInfo(p.status);
+    const kw = String(p.seo_keywords || '').split(',').slice(0, 2).filter(Boolean).join(', ');
+    return `<tr>
+      <td style="color:var(--muted);font-family:var(--font-mono);font-size:12px">${t}</td>
+      <td style="font-weight:500">${p.name}</td>
+      <td style="color:var(--muted);font-size:13px">${p.category || '—'}</td>
+      <td><span class="sbadge ${si.cls}">${si.label}</span></td>
+      <td style="color:var(--muted);font-size:12px;font-family:var(--font-mono)">${kw || '—'}</td>
+    </tr>`;
   }).join('');
 }
 
+// ── STATS ──
 function updateStats() {
-  document.getElementById('st-tot').textContent=products.length;
-  document.getElementById('st-pub').textContent=products.filter(p=>p.status==='published').length;
-  document.getElementById('st-pend').textContent=products.filter(p=>p.status==='pending').length;
-  document.getElementById('st-ai').textContent=products.filter(p=>p.ai_description).length;
+  document.getElementById('st-tot').textContent = products.length;
+  document.getElementById('st-pub').textContent = products.filter(p => isPublished(p)).length;
+  document.getElementById('st-pend').textContent = products.filter(p => isPending(p)).length;
+  document.getElementById('st-ai').textContent = products.filter(p => hasAI(p)).length;
 }
-function updateBadge(){document.getElementById('badge').textContent=products.length;}
 
-function setFilter(f,el){filter=f;document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));el.classList.add('active');renderProducts();}
+function updateBadge() {
+  document.getElementById('badge').textContent = products.length;
+}
+
+function setFilter(f, el) {
+  filter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  renderProducts();
+}
 
 // ── MODAL ──
 function openModal(id) {
-  const p=products.find(x=>String(x.id)===String(id));if(!p)return;
-  const price=parseFloat(p.price||0).toLocaleString('en-IN');
-  const date=p.created_at?new Date(p.created_at).toLocaleString('en-IN'):'—';
-  document.getElementById('mbody').innerHTML=`
-    <div class="mcat">✦ ${p.category||''}</div>
+  const p = products.find(x => String(x.id) === String(id));
+  if (!p) return;
+  const price = parseFloat(p.price || 0).toLocaleString('en-IN');
+  const date = p.created_at ? new Date(p.created_at).toLocaleString('en-IN') : '—';
+  const si = getStatusInfo(p.status);
+  const aiDesc = hasAI(p) ? String(p.ai_description) : null;
+
+  document.getElementById('mbody').innerHTML = `
+    <div class="mcat">✦ ${p.category || ''}</div>
     <div class="mname">${p.name}</div>
     <div class="mprice">₹${price}</div>
-    ${p.ai_description?`<div class="msec">Final AI Description</div><div class="mdesc">${p.ai_description}</div>`:`<p style="color:var(--muted);font-size:13px;margin-bottom:20px;font-style:italic">AI description not yet generated — check back after n8n processes this.</p>`}
-    ${p.seo_keywords?`<div class="msec">SEO Keywords</div><div class="card-kw" style="margin-bottom:20px">${String(p.seo_keywords).split(',').map(k=>`<span class="kw">${k.trim()}</span>`).join('')}</div>`:''}
+    ${aiDesc
+      ? `<div class="msec">AI Generated Description</div>
+         <div class="mai-block">
+           <div class="mai-label">✦ Gemini AI · Best Variant</div>
+           <div class="mdesc">${aiDesc}</div>
+         </div>`
+      : `<p style="color:var(--muted);font-size:13px;margin-bottom:20px;font-style:italic">AI description not yet generated — check back after n8n processes this.</p>`
+    }
+    ${p.seo_keywords
+      ? `<div class="msec">SEO Keywords</div>
+         <div class="card-kw" style="margin-bottom:20px">
+           ${String(p.seo_keywords).split(',').map(k => `<span class="kw">${k.trim()}</span>`).join('')}
+         </div>`
+      : ''
+    }
     <div style="display:flex;align-items:center;justify-content:space-between;padding-top:16px;border-top:1px solid var(--border);margin-top:8px">
-      <span class="sbadge ${p.status}">${p.status}</span>
+      <span class="sbadge ${si.cls}">${si.label}</span>
       <span style="color:var(--muted);font-family:var(--font-mono);font-size:12px">${date}</span>
     </div>
-    ${p.status==='pending'?`<div style="display:flex;gap:10px;margin-top:16px">
-      <button onclick="doApprove('${p.id}')" style="flex:1;padding:11px;background:var(--green-bg);border:1px solid rgba(52,211,153,0.3);color:var(--green);border-radius:8px;cursor:pointer;font-family:var(--font-body);font-size:14px;font-weight:500">✓ Approve &amp; Publish</button>
-      <button onclick="doReject('${p.id}')" style="flex:1;padding:11px;background:var(--red-bg);border:1px solid rgba(248,113,113,0.3);color:var(--red);border-radius:8px;cursor:pointer;font-family:var(--font-body);font-size:14px;font-weight:500">✕ Reject</button>
-    </div>`:''}
-    <div style="margin-top:16px;padding:12px;background:var(--bg3);border-radius:8px;font-size:12px;color:var(--muted)"><strong style="color:var(--text)">Features:</strong> ${p.features||'—'}</div>`;
-  document.getElementById('modal').style.display='flex';
+    <div style="margin-top:16px;padding:12px;background:var(--bg3);border-radius:8px;font-size:12px;color:var(--muted)">
+      <strong style="color:var(--text)">Features:</strong> ${p.features || '—'}
+    </div>`;
+
+  document.getElementById('modal').style.display = 'flex';
 }
 
-function closeModal(){document.getElementById('modal').style.display='none';}
-
-async function doApprove(id) {
-  await updateStatus(id,'published');
-  showToast('success','✅','Published!');
-  closeModal();
-  if(ok)await loadProducts();else{const p=products.find(x=>x.id===id);if(p)p.status='published';localStorage.setItem('nx_products',JSON.stringify(products));}
-  renderProducts();
-}
-async function doReject(id) {
-  await updateStatus(id,'rejected');
-  showToast('error','✕','Rejected');
-  closeModal();
-  if(ok)await loadProducts();else{const p=products.find(x=>x.id===id);if(p)p.status='rejected';localStorage.setItem('nx_products',JSON.stringify(products));}
-  renderProducts();
-}
-async function updateStatus(id,status) {
-  if(!ok)return;
-  await fetch(SHEETS_API_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'update_status',id,status})});
+function closeModal() {
+  document.getElementById('modal').style.display = 'none';
 }
 
 // ── VIEW SWITCH ──
 function switchView(v) {
-  view=v;
-  ['add','products','logs'].forEach((x,i)=>{
-    document.querySelectorAll('.nav-tab')[i].classList.toggle('active',x===v);
-    document.getElementById('view-'+x).style.display=x===v?'block':'none';
+  view = v;
+  ['add', 'products', 'logs'].forEach((x, i) => {
+    document.querySelectorAll('.nav-tab')[i].classList.toggle('active', x === v);
+    document.getElementById('view-' + x).style.display = x === v ? 'block' : 'none';
   });
-  document.getElementById('hero').style.display=v==='add'?'block':'none';
-  if(v==='products'){loadProducts();}
-  if(v==='logs'){loadProducts().then(renderLogs);}
+  document.getElementById('hero').style.display = v === 'add' ? 'block' : 'none';
+  if (v === 'products') loadProducts();
+  if (v === 'logs') loadProducts();
 }
 
 // ── DEMO AI (local mode only) ──
 async function demoAI(id) {
-  const p=products.find(x=>x.id===id);if(!p)return;
+  const p = products.find(x => x.id === id);
+  if (!p) return;
   await sleep(2000);
-  p.ai_description=`Introducing the ${p.name} — engineered for those who demand the best.\n\nFeaturing ${p.features}, this ${p.category} product redefines what's possible in its class. Every detail is crafted for performance and longevity.\n\n✓ ${p.features.split(',')[0]?.trim()||'Premium'} technology\n✓ Built for everyday excellence  \n✓ Priced at ₹${(+p.price).toLocaleString('en-IN')}\n\nOrder yours today and experience the difference.`;
-  p.seo_keywords=`${p.name}, ${p.category}, buy online, best price, ${p.features.split(',').slice(0,2).map(f=>f.trim()).join(', ')}`;
-  p.status='pending';
-  localStorage.setItem('nx_products',JSON.stringify(products));
-  showToast('success','📧',`AI content ready for "${p.name}" — click the card to approve`);
+  p.ai_description = `Introducing the ${p.name} — engineered for those who demand the best.\n\nFeaturing ${p.features}, this ${p.category} product redefines what's possible in its class.\n\n✓ ${p.features.split(',')[0]?.trim() || 'Premium'} technology\n✓ Built for everyday excellence\n✓ Priced at ₹${(+p.price).toLocaleString('en-IN')}\n\nOrder yours today.`;
+  p.seo_keywords = `${p.name}, ${p.category}, buy online, best price, ${p.features.split(',').slice(0, 2).map(f => f.trim()).join(', ')}`;
+  p.status = 'pending_approval';
+  localStorage.setItem('nx_products', JSON.stringify(products));
+  showToast('success', '📧', `AI content ready for "${p.name}" — click to view`);
   updateBadge();
-  if(view==='products')renderProducts();
+  if (view === 'products') renderProducts();
 }
 
 // ── TOAST ──
-function showToast(type,icon,msg) {
-  const a=document.getElementById('toasts'),t=document.createElement('div');
-  t.className='toast '+type;
-  t.innerHTML=`<span style="font-size:18px">${icon}</span><span style="flex:1">${msg}</span>`;
+function showToast(type, icon, msg) {
+  const a = document.getElementById('toasts'), t = document.createElement('div');
+  t.className = 'toast ' + type;
+  t.innerHTML = `<span style="font-size:18px">${icon}</span><span style="flex:1">${msg}</span>`;
   a.appendChild(t);
-  setTimeout(()=>t.style.opacity='0',3800);
-  setTimeout(()=>t.remove(),4300);
+  setTimeout(() => t.style.opacity = '0', 3800);
+  setTimeout(() => t.remove(), 4300);
 }
-function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 </script>
 </body>
 </html>
