@@ -1,0 +1,1019 @@
+{
+  "name": "Nexus Product AI - Complete Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "product-trigger",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "cb3eec34-1a2c-43f2-867f-71b3ae0ca02f",
+      "name": "Product Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        1312,
+        1968
+      ],
+      "webhookId": "product-trigger-webhook"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: true, message: 'Product received' }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "df21bfa1-c7d8-4ba8-bbf7-9fa7166abcec",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1312,
+        2176
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Apps Script sends the product data in the webhook body\n// We must extract it correctly and preserve the id it already created\nconst raw = $input.first().json;\n\n// n8n webhook puts POST body under .body when responseMode is responseNode\nconst data = raw.body || raw;\n\nconst errors = [];\nif (!data.name || String(data.name).trim() === '') errors.push('Name is required');\nif (!data.price || isNaN(data.price)) errors.push('Valid price is required');\nif (!data.category || String(data.category).trim() === '') errors.push('Category is required');\nif (!data.features || String(data.features).trim() === '') errors.push('Features are required');\nif (!data.id || String(data.id).trim() === '') errors.push('Product ID is missing from webhook payload');\n\nif (errors.length > 0) {\n  return [{ json: { valid: false, errors, data } }];\n}\n\n// Use EXACTLY the id that Apps Script already saved to the sheet\nreturn [{ json: {\n  valid: true,\n  id: String(data.id).trim(),\n  name: String(data.name).trim(),\n  features: String(data.features).trim(),\n  price: parseFloat(data.price),\n  category: String(data.category).trim(),\n  created_at: data.created_at || new Date().toISOString()\n}}];"
+      },
+      "id": "9f505bba-d142-4195-b950-4b72a6afa971",
+      "name": "Validate Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        1968
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-valid-check",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "bb08e01e-963b-4523-92ec-78df552c8252",
+      "name": "Is Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1744,
+        1968
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: false, errors: $json.errors }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "42b4439f-004b-45e6-9e2e-fcead4cfadb4",
+      "name": "Error Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1696,
+        2128
+      ]
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "id": "952eb251-3069-4694-b814-3bbea93db82c",
+      "name": "Merge Variants",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        2192,
+        1968
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function getText(response) {\n  return (response && response.candidates && response.candidates[0] && response.candidates[0].content && response.candidates[0].content.parts && response.candidates[0].content.parts[0] && response.candidates[0].content.parts[0].text) ? response.candidates[0].content.parts[0].text : '';\n}\n\nfunction extractParts(text) {\n  const descMatch = text.match(/DESCRIPTION:([\\s\\S]*?)(?:KEYWORDS:|$)/i);\n  const kwMatch = text.match(/KEYWORDS:([\\s\\S]*?)$/i);\n  return {\n    description: descMatch ? descMatch[1].trim() : text.trim(),\n    keywords: kwMatch ? kwMatch[1].trim() : ''\n  };\n}\n\nfunction cleanText(text) {\n  return text\n    .replace(/\\n/g, ' ')\n    .replace(/\\r/g, ' ')\n    .replace(/\\t/g, ' ')\n    .replace(/\"/g, \"'\")\n    .replace(/\\\\/g, '')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nconst allItems = $input.all();\nconst v1text = getText(allItems[0] ? allItems[0].json : {});\nconst v2text = getText(allItems[1] ? allItems[1].json : {});\nconst v3text = getText(allItems[2] ? allItems[2].json : {});\n\nconst p1 = extractParts(v1text);\nconst p2 = extractParts(v2text);\nconst p3 = extractParts(v3text);\n\nconst variants = [p1, p2, p3];\nconst best = variants.reduce(function(a, b) {\n  return a.description.length > b.description.length ? a : b;\n});\n\n// Use the id from Validate Data — this is the SAME id Apps Script saved to the sheet\nconst productData = $('Validate Data').first().json;\n\nreturn [{\n  json: {\n    id: productData.id,\n    name: productData.name,\n    features: productData.features,\n    price: productData.price,\n    category: productData.category,\n    created_at: productData.created_at,\n    variant_1: cleanText(p1.description),\n    variant_2: cleanText(p2.description),\n    variant_3: cleanText(p3.description),\n    final_description: cleanText(best.description),\n    seo_keywords: cleanText(best.keywords),\n    tags: productData.category + ', ' + productData.name.split(' ').join(', ')\n  }\n}];"
+      },
+      "id": "35cb3abc-9424-440a-af30-ee060a06d76f",
+      "name": "Pick Best Variant",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        1968
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://script.google.com/macros/s/AKfycbz17ybGSGEZNwb1IGKz0dfpZqhbUwiCNq7rjE04TjiUQPczl6wZeyk9kP0Vhzr-rcI7/exec",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"action\": \"update_content\",\n  \"id\": \"{{ $json.id }}\",\n  \"status\": \"pending_approval\",\n  \"ai_description\": \"{{ $json.final_description }}\",\n  \"seo_keywords\": \"{{ $json.seo_keywords }}\"\n}",
+        "options": {}
+      },
+      "id": "5c2ed06f-9300-4536-9263-8298ca437c16",
+      "name": "Log to Apps Script",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        1968
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "wasiqmohideen786@gmail.com",
+        "subject": "=[Approval Required] New Product: {{ $('Pick Best Variant').item.json.name }}",
+        "message": "=<div style=\"font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;\">\n  <h2 style=\"color: #7c3aed;\">New Product Needs Your Approval</h2>\n  <table style=\"width:100%; border-collapse:collapse; margin-bottom:20px;\">\n    <tr><td style=\"padding:8px; font-weight:bold; background:#f3f4f6;\">Product Name</td><td style=\"padding:8px;\">{{ $('Pick Best Variant').item.json.name }}</td></tr>\n    <tr><td style=\"padding:8px; font-weight:bold; background:#f3f4f6;\">Category</td><td style=\"padding:8px;\">{{ $('Pick Best Variant').item.json.category }}</td></tr>\n    <tr><td style=\"padding:8px; font-weight:bold; background:#f3f4f6;\">Price</td><td style=\"padding:8px;\">Rs.{{ $('Pick Best Variant').item.json.price }}</td></tr>\n    <tr><td style=\"padding:8px; font-weight:bold; background:#f3f4f6;\">Features</td><td style=\"padding:8px;\">{{ $('Pick Best Variant').item.json.features }}</td></tr>\n  </table>\n  <h3 style=\"color: #374151;\">AI Generated Description:</h3>\n  <div style=\"background:#f9fafb; padding:16px; border-radius:8px; border-left:4px solid #7c3aed; margin-bottom:16px;\">\n    <p style=\"margin:0;\">{{ $('Pick Best Variant').item.json.final_description }}</p>\n  </div>\n  <h3 style=\"color: #374151;\">SEO Keywords:</h3>\n  <p style=\"background:#ede9fe; padding:10px; border-radius:6px;\">{{ $('Pick Best Variant').item.json.seo_keywords }}</p>\n  <hr style=\"margin: 24px 0;\"/>\n  <p style=\"font-size:14px; color:#6b7280;\">Click a button to approve or reject:</p>\n  <div style=\"margin-top:16px;\">\n    <a href=\"https://wasiqmohi.app.n8n.cloud/webhook/approve?id={{ $('Pick Best Variant').item.json.id }}&amp;action=approve\"\n   style=\"background:#16a34a;color:white;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:bold;margin-right:12px;display:inline-block;\">&#9989; Approve</a>\n   <a href=\"https://wasiqmohi.app.n8n.cloud/webhook/approve?id={{ $('Pick Best Variant').item.json.id }}&amp;action=reject\"\n   style=\"background:#dc2626;color:white;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block;\">&#10060; Reject</a>\n  </div>\n</div>",
+        "options": {}
+      },
+      "id": "d17ac3e0-1b9b-421a-aeca-76a004442d4f",
+      "name": "Send Approval Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3040,
+        1968
+      ],
+      "webhookId": "a61a0165-94e3-46ca-93a2-c71db9d08658",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "g9muydOSewDYDW5J",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "path": "approve",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "868a1958-a5cc-44a6-8002-0fa946f6dd95",
+      "name": "Approval Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        2432
+      ],
+      "webhookId": "approve-response-webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-approve-check",
+              "leftValue": "={{ $json.query.action }}",
+              "rightValue": "approve",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0974b783-7b40-4cb7-9756-f8a8f97684e9",
+      "name": "Approved or Rejected?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1552,
+        2432
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://script.google.com/macros/s/AKfycbz17ybGSGEZNwb1IGKz0dfpZqhbUwiCNq7rjE04TjiUQPczl6wZeyk9kP0Vhzr-rcI7/exec",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"action\": \"update_status\",\n  \"id\": \"{{ $json.query.id }}\",\n  \"status\": \"published\"\n}",
+        "options": {}
+      },
+      "id": "5efd138e-61a5-4fd0-b6e7-ceb1a44b1200",
+      "name": "Publish to Apps Script",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1776,
+        2304
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "<html><body style='font-family:Arial,sans-serif;text-align:center;padding:80px;background:#f9fafb;'><div style='background:white;padding:40px;border-radius:16px;display:inline-block;box-shadow:0 2px 12px rgba(0,0,0,0.08);'><h1 style='color:#16a34a;margin-bottom:8px;'>Product Approved!</h1><p style='color:#6b7280;'>The AI description has been published to your product sheet successfully.</p><p style='margin-top:24px;'><a href='#' style='color:#7c3aed;'>You can close this tab.</a></p></div></body></html>",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html"
+              }
+            ]
+          }
+        }
+      },
+      "id": "727e2aee-90cc-4d4d-bbbe-d961a4117478",
+      "name": "Approved Page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        2208,
+        2304
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://script.google.com/macros/s/AKfycbz17ybGSGEZNwb1IGKz0dfpZqhbUwiCNq7rjE04TjiUQPczl6wZeyk9kP0Vhzr-rcI7/exec",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"action\": \"update_status\",\n  \"id\": \"{{ $json.query.id }}\",\n  \"status\": \"rejected\"\n}",
+        "options": {}
+      },
+      "id": "80394358-1c0c-4501-9bfd-9a0b04d2f834",
+      "name": "Mark Rejected in Sheet",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1776,
+        2496
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "<html><body style='font-family:Arial,sans-serif;text-align:center;padding:80px;background:#f9fafb;'><div style='background:white;padding:40px;border-radius:16px;display:inline-block;box-shadow:0 2px 12px rgba(0,0,0,0.08);'><h1 style='color:#dc2626;margin-bottom:8px;'>Product Rejected</h1><p style='color:#6b7280;'>The product description has been rejected. A notification has been sent.</p><p style='margin-top:24px;'><a href='#' style='color:#7c3aed;'>You can close this tab.</a></p></div></body></html>",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html"
+              }
+            ]
+          }
+        }
+      },
+      "id": "43789cf1-2ae3-46ec-bfd9-ad518ed52ae7",
+      "name": "Rejected Page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        2208,
+        2496
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://script.google.com/macros/s/AKfycbz17ybGSGEZNwb1IGKz0dfpZqhbUwiCNq7rjE04TjiUQPczl6wZeyk9kP0Vhzr-rcI7/exec",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"action\": \"add_log\",\n  \"product_id\": \"{{ $('Pick Best Variant').item.json.id }}\",\n  \"product_name\": \"{{ $('Pick Best Variant').item.json.name }}\",\n  \"category\": \"{{ $('Pick Best Variant').item.json.category }}\",\n  \"variant_1\": \"{{ $('Pick Best Variant').item.json.variant_1 }}\",\n  \"variant_2\": \"{{ $('Pick Best Variant').item.json.variant_2 }}\",\n  \"variant_3\": \"{{ $('Pick Best Variant').item.json.variant_3 }}\",\n  \"final_description\": \"{{ $('Pick Best Variant').item.json.final_description }}\",\n  \"seo_keywords\": \"{{ $('Pick Best Variant').item.json.seo_keywords }}\",\n  \"tags\": \"{{ $('Pick Best Variant').item.json.tags }}\",\n  \"status\": \"pending_approval\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2848,
+        1968
+      ],
+      "id": "8714c2ef-8af3-4518-918b-cf58d5f3efdb",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://script.google.com/macros/s/AKfycbz17ybGSGEZNwb1IGKz0dfpZqhbUwiCNq7rjE04TjiUQPczl6wZeyk9kP0Vhzr-rcI7/exec",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"action\": \"add_log\",\n  \"product_id\": \"{{ $('Approval Webhook').item.json.query.id }}\",\n  \"product_name\": \"\",\n  \"category\": \"\",\n  \"variant_1\": \"\",\n  \"variant_2\": \"\",\n  \"variant_3\": \"\",\n  \"final_description\": \"\",\n  \"seo_keywords\": \"\",\n  \"tags\": \"\",\n  \"status\": \"published\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1984,
+        2304
+      ],
+      "id": "74d7aa3b-4b86-4979-8f2c-0fce3030aa09",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "retry-trigger",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "285fcaee-2483-4908-8311-3da571ac1e9a",
+      "name": "Retry Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        1312,
+        1520
+      ],
+      "webhookId": "retry-trigger-webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json;\n\n// Form data can arrive in different places depending on content-type\nconst body = raw.body || raw;\n\nconst id = body.id || raw.id || (raw.query && raw.query.id) || '';\nconst feedback = body.feedback || raw.feedback || '';\nconst tone = body.tone || raw.tone || 'professional';\n\nif (!id || id.trim() === '') {\n  throw new Error('Product ID missing from retry form. Body received: ' + JSON.stringify(raw));\n}\n\nreturn [{\n  json: {\n    id: id.trim(),\n    feedback: feedback.trim(),\n    tone: tone.trim()\n  }\n}];"
+      },
+      "id": "904a85d5-29e7-46d2-85f1-8c3450dbde64",
+      "name": "Parse Retry Form",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        1520
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://script.google.com/macros/s/AKfycbz17ybGSGEZNwb1IGKz0dfpZqhbUwiCNq7rjE04TjiUQPczl6wZeyk9kP0Vhzr-rcI7/exec?action=getProduct&id={{ $('Parse Retry Form').item.json.id }}",
+        "options": {}
+      },
+      "id": "acbe222b-273e-421a-b0a9-01ffd1549a05",
+      "name": "Fetch Product for Retry",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1728,
+        1520
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://router.huggingface.co/v1/chat/completions",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "{\n  \"Authorization\": \"Bearer hf_**Enter your API Key**\",\n  \"Content-Type\": \"application/json\"\n}\n",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"deepseek-ai/DeepSeek-V3\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"Rewrite this e-commerce product description. Product: {{ $('Prepare Retry Data1').item.json.name }}, Features: {{ $('Prepare Retry Data1').item.json.features }}, Price: Rs.{{ $('Prepare Retry Data1').item.json.price }}, Category: {{ $('Prepare Retry Data1').item.json.category }}. IMPORTANT FEEDBACK FROM REVIEWER: {{ $('Prepare Retry Data1').item.json.feedback }}. Address ALL feedback points directly. Include: 1) A catchy headline 2) 3-4 benefit bullet points 3) A strong call to action. Also provide 5 SEO keywords. Format EXACTLY as: DESCRIPTION: [text] KEYWORDS: [keyword1, keyword2, keyword3, keyword4, keyword5]. Style: Very Professional\"\n    }\n  ],\n  \"temperature\": 0.8,\n  \"max_tokens\": 800\n}",
+        "options": {}
+      },
+      "id": "398a9f07-d196-41fb-8b2c-d389906c10a6",
+      "name": "Retry_Variant2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2144,
+        1520
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://router.huggingface.co/v1/chat/completions",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "{\n  \"Authorization\": \"Bearer hf_**Enter your API Key**\",\n  \"Content-Type\": \"application/json\"\n}\n",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"deepseek-ai/DeepSeek-V3\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"Rewrite this e-commerce product description. Product: {{ $('Prepare Retry Data1').item.json.name }}, Features: {{ $('Prepare Retry Data1').item.json.features }}, Price: Rs.{{ $('Prepare Retry Data1').item.json.price }}, Category: {{ $('Prepare Retry Data1').item.json.category }}. IMPORTANT FEEDBACK FROM REVIEWER: {{ $('Prepare Retry Data1').item.json.feedback }}. Address ALL feedback points directly. Include: 1) A catchy headline 2) 3-4 benefit bullet points 3) A strong call to action. Also provide 5 SEO keywords. Format EXACTLY as: DESCRIPTION: [text] KEYWORDS: [keyword1, keyword2, keyword3, keyword4, keyword5]. Style: Luxury and Premium\"\n    }\n  ],\n  \"temperature\": 0.8,\n  \"max_tokens\": 800\n}",
+        "options": {}
+      },
+      "id": "416933f6-fb0a-4edc-ab21-21f69aee71e8",
+      "name": "Retry_Variant3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2144,
+        1664
+      ]
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "id": "f4b29641-063e-46ae-ac50-edde24d89a9f",
+      "name": "Retry Merge",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        2368,
+        1552
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "<html><body style='font-family:Arial,sans-serif;text-align:center;padding:80px;background:#f9fafb;'><div style='background:white;padding:40px;border-radius:16px;display:inline-block;box-shadow:0 2px 12px rgba(0,0,0,0.08);max-width:480px;'><div style='font-size:48px;margin-bottom:16px;'>&#128260;</div><h1 style='color:#7c3aed;margin-bottom:8px;'>Feedback Received!</h1><p style='color:#6b7280;'>Your feedback has been sent to the AI. A new description is being generated and you will receive a new approval email shortly.</p><p style='margin-top:24px;font-size:14px;color:#9ca3af;'>You can close this tab.</p></div></body></html>",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html"
+              }
+            ]
+          }
+        }
+      },
+      "id": "e5c0091f-5b13-4e89-9b99-412eef479d3a",
+      "name": "Retry Form Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1520,
+        1664
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const product = $('Fetch Product for Retry').first().json;\nconst retryData = $('Parse Retry Form').first().json;\n\nif (!product || product.error) {\n  throw new Error('Product not found in sheet for id: ' + retryData.id);\n}\n\nreturn [{\n  json: {\n    id: product.id,\n    name: product.name,\n    features: product.features,\n    price: product.price,\n    category: product.category,\n    created_at: product.created_at,\n    feedback: retryData.feedback || '',\n    preferred_tone: retryData.tone || 'professional'\n  }\n}];"
+      },
+      "id": "6c343aeb-36d7-4072-9b2e-d9f1b32ba8c0",
+      "name": "Prepare Retry Data1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1936,
+        1520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function getText(response) {\n  return (response && response.candidates && response.candidates[0] && response.candidates[0].content && response.candidates[0].content.parts && response.candidates[0].content.parts[0] && response.candidates[0].content.parts[0].text) ? response.candidates[0].content.parts[0].text : '';\n}\n\nfunction extractParts(text) {\n  const descMatch = text.match(/DESCRIPTION:([\\s\\S]*?)(?:KEYWORDS:|$)/i);\n  const kwMatch = text.match(/KEYWORDS:([\\s\\S]*?)$/i);\n  return {\n    description: descMatch ? descMatch[1].trim() : text.trim(),\n    keywords: kwMatch ? kwMatch[1].trim() : ''\n  };\n}\n\nfunction cleanText(text) {\n  return text\n    .replace(/\\n/g, ' ')\n    .replace(/\\r/g, ' ')\n    .replace(/\\t/g, ' ')\n    .replace(/\"/g, \"'\")\n    .replace(/\\\\/g, '')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nconst allItems = $input.all();\nconst v1text = getText(allItems[0] ? allItems[0].json : {});\nconst v2text = getText(allItems[1] ? allItems[1].json : {});\nconst v3text = getText(allItems[2] ? allItems[2].json : {});\n\nconst p1 = extractParts(v1text);\nconst p2 = extractParts(v2text);\nconst p3 = extractParts(v3text);\n\nconst variants = [p1, p2, p3];\nconst best = variants.reduce(function(a, b) {\n  return a.description.length > b.description.length ? a : b;\n});\n\n// Use the product data from Prepare Retry Data\nconst productData = $('Prepare Retry Data1').first().json;\n\nreturn [{\n  json: {\n    id: productData.id,\n    name: productData.name,\n    features: productData.features,\n    price: productData.price,\n    category: productData.category,\n    created_at: productData.created_at,\n    variant_1: cleanText(p1.description),\n    variant_2: cleanText(p2.description),\n    variant_3: cleanText(p3.description),\n    final_description: cleanText(best.description),\n    seo_keywords: cleanText(best.keywords),\n    tags: productData.category + ', ' + productData.name.split(' ').join(', ')\n  }\n}];"
+      },
+      "id": "e0c2729e-385f-4218-865b-863c2b9b8008",
+      "name": "Retry Pick Best1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2560,
+        1568
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "wasiqmohideen786@gmail.com",
+        "subject": "=[Rejected] Product Description Rejected: {{ $('Approval Webhook').item.json.query.id }}",
+        "message": "=<div style=\"font-family: Arial, sans-serif; padding: 20px; max-width:600px;\">\n  <h2 style=\"color: #dc2626;\">Product Description Rejected</h2>\n  <p>Product ID: <strong>{{ $('Approval Webhook').item.json.query.id }}</strong></p>\n  <p style=\"color:#6b7280;\">Please provide feedback below so the AI can regenerate a better description:</p>\n\n  <form method=\"POST\" action=\"https://wasiqmohi.app.n8n.cloud/webhook/retry-trigger\"\n        style=\"background:#f9fafb; padding:20px; border-radius:8px; margin-top:16px;\">\n\n    <input type=\"hidden\" name=\"id\" value=\"{{ $('Approval Webhook').item.json.query.id }}\">\n\n    <label style=\"display:block; font-weight:bold; margin-bottom:6px;\">What was wrong with the description?</label>\n    <textarea name=\"feedback\" rows=\"4\" required\n      placeholder=\"e.g. Too formal, missing warranty info, needs stronger CTA...\"\n      style=\"width:100%; padding:10px; border:1px solid #ddd; border-radius:6px; font-size:14px; box-sizing:border-box;\"></textarea>\n\n    <label style=\"display:block; font-weight:bold; margin:12px 0 6px;\">Preferred tone:</label>\n    <select name=\"tone\" style=\"width:100%; padding:10px; border:1px solid #ddd; border-radius:6px; font-size:14px;\">\n      <option value=\"professional\">Professional</option>\n      <option value=\"casual\">Casual &amp; Friendly</option>\n      <option value=\"luxury\">Luxury &amp; Premium</option>\n    </select>\n\n    <button type=\"submit\"\n      style=\"margin-top:16px; background:#7c3aed; color:white; padding:12px 28px; border:none; border-radius:8px; font-size:15px; cursor:pointer; font-weight:bold;\">\n      &#128260; Regenerate Description\n    </button>\n  </form>\n</div>",
+        "options": {}
+      },
+      "id": "1e24bacb-748a-4065-8b3d-9d7b7deadc52",
+      "name": "Send Rejection Email1",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2000,
+        2496
+      ],
+      "webhookId": "8a99b746-9352-4a5f-a8ca-45c2246ceb07",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "g9muydOSewDYDW5J",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://router.huggingface.co/v1/chat/completions",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "{\n  \"Authorization\": \"hf_**Enter your API Key**\",\n  \"Content-Type\": \"application/json\"\n}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"deepseek-ai/DeepSeek-V3\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"Rewrite this e-commerce product description. Product: {{ $('Prepare Retry Data1').item.json.name }}, Features: {{ $('Prepare Retry Data1').item.json.features }}, Price: Rs.{{ $('Prepare Retry Data1').item.json.price }}, Category: {{ $('Prepare Retry Data1').item.json.category }}. IMPORTANT FEEDBACK FROM REVIEWER: {{ $('Prepare Retry Data1').item.json.feedback }}. Address ALL feedback points directly. Include: 1) A catchy headline 2) 3-4 benefit bullet points 3) A strong call to action. Also provide 5 SEO keywords. Format EXACTLY as: DESCRIPTION: [text] KEYWORDS: [keyword1, keyword2, keyword3, keyword4, keyword5]. Style: Casual but Professional\"\n    }\n  ],\n  \"temperature\": 0.8,\n  \"max_tokens\": 800\n}",
+        "options": {}
+      },
+      "id": "dba21d98-3662-4af5-8df3-06b4b347741e",
+      "name": "Retry_Variant1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2144,
+        1360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-preview:generateContent?key=[Gemini_API_KEY]",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [{\n    \"parts\": [{\n      \"text\": \"Write a compelling e-commerce product description for: Product: {{ $('Validate Data').item.json.name }}, Features: {{ $('Validate Data').item.json.features }}, Price: Rs.{{ $('Validate Data').item.json.price }}, Category: {{ $('Validate Data').item.json.category }}. Include: 1) A catchy headline 2) 3-4 benefit bullet points 3) A call to action. Also provide 5 SEO keywords. Format your response EXACTLY like this with no extra text before or after: DESCRIPTION: [your full description here] KEYWORDS: [keyword1, keyword2, keyword3, keyword4, keyword5]. Style: professional and trustworthy.\"\n    }]\n  }],\n  \"generationConfig\": {\n    \"maxOutputTokens\": 800,\n    \"temperature\": 0.7\n  }\n}",
+        "options": {}
+      },
+      "id": "97fde909-1f69-48e2-9a07-9b3f3eefcfd3",
+      "name": "Variant1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1984,
+        1824
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-preview:generateContent?key=[Gemini_API_KEY]",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [{\n    \"parts\": [{\n      \"text\": \"Write a compelling e-commerce product description for: Product: {{ $('Validate Data').item.json.name }}, Features: {{ $('Validate Data').item.json.features }}, Price: Rs.{{ $('Validate Data').item.json.price }}, Category: {{ $('Validate Data').item.json.category }}. Include: 1) A catchy headline 2) 3-4 benefit bullet points 3) A call to action. Also provide 5 SEO keywords. Format your response EXACTLY like this with no extra text before or after: DESCRIPTION: [your full description here] KEYWORDS: [keyword1, keyword2, keyword3, keyword4, keyword5]. Style: casual and friendly.\"\n    }]\n  }],\n  \"generationConfig\": {\n    \"maxOutputTokens\": 800,\n    \"temperature\": 0.8\n  }\n}",
+        "options": {}
+      },
+      "id": "8bf5c492-3e96-40aa-8789-58c4413adde8",
+      "name": "Variant2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1984,
+        1952
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-preview:generateContent?key=[Gemini_API_KEY]",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [{\n    \"parts\": [{\n      \"text\": \"Write a compelling e-commerce product description for: Product: {{ $('Validate Data').item.json.name }}, Features: {{ $('Validate Data').item.json.features }}, Price: Rs.{{ $('Validate Data').item.json.price }}, Category: {{ $('Validate Data').item.json.category }}. Include: 1) A catchy headline 2) 3-4 benefit bullet points 3) A call to action. Also provide 5 SEO keywords. Format your response EXACTLY like this with no extra text before or after: DESCRIPTION: [your full description here] KEYWORDS: [keyword1, keyword2, keyword3, keyword4, keyword5]. Style: luxury and premium.\"\n    }]\n  }],\n  \"generationConfig\": {\n    \"maxOutputTokens\": 800,\n    \"temperature\": 0.9\n  }\n}",
+        "options": {}
+      },
+      "id": "7a96746c-c293-464f-9208-ad4172b03e12",
+      "name": "Variant3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1984,
+        2096
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Product Webhook": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Validate Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Data": {
+      "main": [
+        [
+          {
+            "node": "Is Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Valid?": {
+      "main": [
+        [
+          {
+            "node": "Variant1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Variant2",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Variant3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Variants": {
+      "main": [
+        [
+          {
+            "node": "Pick Best Variant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Best Variant": {
+      "main": [
+        [
+          {
+            "node": "Log to Apps Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log to Apps Script": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval Webhook": {
+      "main": [
+        [
+          {
+            "node": "Approved or Rejected?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved or Rejected?": {
+      "main": [
+        [
+          {
+            "node": "Publish to Apps Script",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Rejected in Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish to Apps Script": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Rejected in Sheet": {
+      "main": [
+        [
+          {
+            "node": "Send Rejection Email1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Send Approval Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Approved Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rejected Page": {
+      "main": [
+        []
+      ]
+    },
+    "Retry Webhook": {
+      "main": [
+        [
+          {
+            "node": "Parse Retry Form",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Retry Form Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Retry Form": {
+      "main": [
+        [
+          {
+            "node": "Fetch Product for Retry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Product for Retry": {
+      "main": [
+        [
+          {
+            "node": "Prepare Retry Data1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry_Variant2": {
+      "main": [
+        [
+          {
+            "node": "Retry Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Retry_Variant3": {
+      "main": [
+        [
+          {
+            "node": "Retry Merge",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Retry Merge": {
+      "main": [
+        [
+          {
+            "node": "Retry Pick Best1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Retry Data1": {
+      "main": [
+        [
+          {
+            "node": "Retry_Variant2",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Retry_Variant3",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Retry_Variant1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry Pick Best1": {
+      "main": [
+        [
+          {
+            "node": "Log to Apps Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Rejection Email1": {
+      "main": [
+        [
+          {
+            "node": "Rejected Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry_Variant1": {
+      "main": [
+        [
+          {
+            "node": "Retry Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Rejected in Sheet1": {
+      "main": [
+        [
+          {
+            "node": "Rejected Page1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request3": {
+      "main": [
+        []
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        []
+      ]
+    },
+    "Variant1": {
+      "main": [
+        [
+          {
+            "node": "Merge Variants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Variant2": {
+      "main": [
+        [
+          {
+            "node": "Merge Variants",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Variant3": {
+      "main": [
+        [
+          {
+            "node": "Merge Variants",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "e9c20019-9fe0-4b6d-9f9f-b003848497cd",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ef07d90ecff1de02463051385df720558a359fdd33d019e89d3bd65ac5e99abb"
+  },
+  "id": "blilkRh8cKlWKvDS",
+  "tags": []
+}
